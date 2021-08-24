@@ -204,32 +204,39 @@ test -n "$zlib_src"     && ( unpack "../$zlib_src" || exit 10 )
 # Patching ghostscript
 
 if test -r src/contrib.mak ; then
-  base="src"
+  mak=contrib.mak
+  dir="src"
   msed="-e s/@@djvu@@/GL/g"
 elif test -r base/contrib.mak ; then
-  base="base"
+  mak=contrib.mak
+  dir="base"
   msed="-e s/@@djvu@@/GL/g"
 elif test -r devices/contrib.mak ; then
-  base="devices"
+  mak=contrib.mak
+  dir="devices"
+  msed="-e s/@@djvu@@/DEV/g"
+elif test -r devices/dcontrib.mak ; then
+  mak=dcontrib.mak
+  dir="devices"
   msed="-e s/@@djvu@@/DEV/g"
 else
-  echo 'Cannot find file "contrib.mak" in ghostscript distribution.'
+  echo 'Cannot find file "contrib.mak" or "dcontrib.mak".'
   exit 10
 fi
 
 echo "Patching Ghostscript.."
 
-rm -f 2>/dev/null $base/gdevdjvu.c
-cp $gsfiles/gdevdjvu.c $base/gdevdjvu.c
+rm -f 2>/dev/null $dir/gdevdjvu.c
+cp $gsfiles/gdevdjvu.c $dir/gdevdjvu.c
 
 rm -f 2>/dev/null lib/psdvifix.ps
 cp $gsfiles/psdvifix.ps lib/psdvifix.ps
 
-test -r $base/contrib.mak.gsdjvu && \
-  mv $base/contrib.mak.gsdjvu $base/contrib.mak
-cp $base/contrib.mak $base/contrib.mak.gsdjvu
-grep -q djvusep $base/contrib.mak || \
-  sed $msed < $gsfiles/gsdjvu.mak >> $base/contrib.mak
+test -r $dir/$mak.gsdjvu && \
+  mv $dir/$mak.gsdjvu $dir/$mak
+cp $dir/$mak $dir/$mak.gsdjvu
+grep -q djvusep $dir/$mak || \
+  sed $msed < $gsfiles/gsdjvu.mak >> $dir/$mak
 
 for lib in jpeg libpng zlib ; do
  for libn in $lib-* ; do
@@ -249,11 +256,13 @@ if [ $do_configure = yes ] ; then
     #read tmp
     if ./configure \
             --with-drivers=FILES \
+            --disable-option-checking \
             --without-x \
             --without-ijs \
             --without-gimp-print \
             --without-pdftoraster \
             --without-omni \
+            --without-tesseract \
             --disable-cups \
             --disable-gtk \
             --disable-cairo \

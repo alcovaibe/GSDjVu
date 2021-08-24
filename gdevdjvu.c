@@ -124,8 +124,11 @@
 # define gp_fprintf fprintf
 # define gp_ferror  ferror
 #endif
-
-
+#if GS_VERSION >= 953
+# define alpha_is_max(pis) (1)
+#else
+# define alpha_is_max(pis) ((pis)->alpha == gx_max_color_value)
+#endif
 
 /* Debugging characters for gs option -z */
 #define DEBUG_CHAR_DLIST    0
@@ -4257,7 +4260,7 @@ djvu_fill_path(gx_device *dev, const gs_imager_state * pis,
     code = djvu_flush_current(cdev);
     if (code < 0) return code;
     if (  gx_dc_writes_pure(pdcolor, pis->log_op) 
-	  && pis->alpha==gx_max_color_value)
+	  && alpha_is_max(pis) )
         color = gx_dc_pure_color(pdcolor);
     code = djvu_check_current(cdev, color);
     if (code < 0) return code;
@@ -4285,7 +4288,7 @@ djvu_stroke_path(gx_device *dev, const gs_imager_state * pis,
     code = djvu_flush_current(cdev);
     if (code < 0) return code;
     if (  gx_dc_writes_pure(pdcolor, pis->log_op) 
-	  && pis->alpha==gx_max_color_value)
+	  && alpha_is_max(pis) )
         color = gx_dc_pure_color(pdcolor);
     code = djvu_check_current(cdev, color);
     if (code < 0) return code;
@@ -4438,7 +4441,7 @@ djvu_text_extract(gs_text_enum_t *pte)
             color = gx_no_color_index;
             if (  pte->pdcolor
                   && gx_dc_writes_pure(pte->pdcolor, p_pis(pte)->log_op)
-                  && p_pis(pte)->alpha==gx_max_color_value )
+                  && alpha_is_max(p_pis(pte)) )
                 color = gx_dc_pure_color(pte->pdcolor);
             djvu_check_current(cdev, color);
             cdev->curflags |= DLIST_TEXT | DLIST_RECURSIVE;
@@ -4547,7 +4550,7 @@ djvu_text_begin(gx_device *dev, gs_imager_state * pis,
     color = gx_no_color_index;
     if (  pte->pdcolor
           && gx_dc_writes_pure(pte->pdcolor, p_pis(pte)->log_op)
-	  && p_pis(pte)->alpha==gx_max_color_value )
+	  && alpha_is_max(p_pis(pte)) )
         /* Pure color so far */
         color = gx_dc_pure_color(pte->pdcolor);
     code = djvu_check_current(cdev, color);
