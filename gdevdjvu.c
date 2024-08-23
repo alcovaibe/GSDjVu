@@ -3701,15 +3701,27 @@ private dev_proc_fill_path(djvu_fill_path);
 private dev_proc_begin_typed_image(djvu_begin_typed_image);
 private dev_proc_text_begin(djvu_text_begin);
 
-/* Device procs */
-#define djvu_device_procs { \
-    djvu_open, 0, 0, djvu_output_page, djvu_close, \
-    gx_default_rgb_map_rgb_color, gx_default_rgb_map_color_rgb, \
-    djvu_fill_rectangle, 0, djvu_copy_mono, djvu_copy_color, \
-    0, 0, djvu_get_params, djvu_put_params, 0, 0, 0, 0, \
-    gx_page_device_get_page_device, 0, 0, 0, 0, \
-    djvu_fill_path, djvu_stroke_path, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
-    djvu_begin_typed_image, 0, 0, 0, 0, djvu_text_begin }
+/* Device procs --
+   we use c99 designated initializers because
+   the layout changed in gs-10.03.1.
+*/
+#define djvu_device_procs {			\
+    .open_device = djvu_open,\
+    .output_page = djvu_output_page,\
+    .close_device = djvu_close,\
+    .map_rgb_color = gx_default_rgb_map_rgb_color,\
+    .map_color_rgb = gx_default_rgb_map_color_rgb,\
+    .fill_rectangle = djvu_fill_rectangle,\
+    .copy_mono = djvu_copy_mono,\
+    .copy_color = djvu_copy_color,\
+    .get_params = djvu_get_params,\
+    .put_params = djvu_put_params,\
+    .get_page_device = gx_page_device_get_page_device,\
+    .fill_path = djvu_fill_path,\
+    .stroke_path = djvu_stroke_path,\
+    .begin_typed_image = djvu_begin_typed_image,\
+    .text_begin = djvu_text_begin,\
+    }
 
 /* Setting up a mask device */
 #define djvu_device_body(name,procs,proc) \
@@ -4392,6 +4404,11 @@ djvu_text_extract(gs_text_enum_t *pte)
     bool lastpointvalid = fat->lastpointvalid;
     gs_int_point point;
     bool pointvalid = djvu_currentpoint(fat->pgs, &point);
+#if GS_VERSION >= 955
+    const gx_device_color * pdcolor = gs_currentdevicecolor_inline(pte->pgs);
+#else
+    const gx_device_color * pdcolor = pte->pdcolor;
+#endif
     if (font && glyph) {
 #if GS_VERSION >= 920
         union { ushort s[2]; uchar c[4]; } b;
@@ -4439,10 +4456,10 @@ djvu_text_extract(gs_text_enum_t *pte)
             }
             /* prepare new context */
             color = gx_no_color_index;
-            if (  pte->pdcolor
-                  && gx_dc_writes_pure(pte->pdcolor, p_pis(pte)->log_op)
+            if (  pdcolor
+                  && gx_dc_writes_pure(pdcolor, p_pis(pte)->log_op)
                   && alpha_is_max(p_pis(pte)) )
-                color = gx_dc_pure_color(pte->pdcolor);
+                color = gx_dc_pure_color(pdcolor);
             djvu_check_current(cdev, color);
             cdev->curflags |= DLIST_TEXT | DLIST_RECURSIVE;
         }
@@ -4506,6 +4523,16 @@ djvu_text_process(gs_text_enum_t * pte)
 }
 
 /* GS callback: start processing text */
+#if GS_VERSION >= 955
+private int
+djvu_text_begin(gx_device *dev, gs_imager_state * pis,
+		const gs_text_params_t * text, gs_font * font,
+		const gx_clip_path * pcpath,
+		gs_text_enum_t ** ppenum)
+{
+    int code = gx_default_text_begin(dev, pis, text, font, pcpath, ppenum);
+    const gx_device_color * pdcolor = gs_currentdevicecolor_inline((*ppenum)->pgs);
+#else
 private int
 djvu_text_begin(gx_device *dev, gs_imager_state * pis,
 		const gs_text_params_t * text, gs_font * font,
@@ -4513,14 +4540,13 @@ djvu_text_begin(gx_device *dev, gs_imager_state * pis,
 		const gx_clip_path * pcpath,
 		gs_memory_t * mem, gs_text_enum_t ** ppenum)
 {
+    int code = gx_default_text_begin(dev, pis, text, font, path,
+				     pdcolor, pcpath, mem, ppenum);
+#endif
     gx_device_djvu * const cdev = (gx_device_djvu *)dev;
     fat_text_enum_procs_t *fat;
     gs_text_enum_t *pte;
     gx_color_index color;
-    int code;
-    /* Create default text enumerator */
-    code = gx_default_text_begin(dev, pis, text, font, path, 
-                                 pdcolor, pcpath, mem, ppenum );
     pte = *ppenum;
     /* Return immediately when */
     if (code < 0) 
@@ -4544,23 +4570,25 @@ djvu_text_begin(gx_device *dev, gs_imager_state * pis,
     fat->pgs = (gs_state*)pis;
     fat->lastpointvalid = false;
     if (cdev->extracttext)
-        if (djvu_currentpoint((gs_state*)pis, &fat->lastpoint))
+        if (djvu_currentpoint((gs_state*)fat->pgs, &fat->lastpoint))
             fat->lastpointvalid = true;
     /* Prepare text object */
     color = gx_no_color_index;
-    if (  pte->pdcolor
-          && gx_dc_writes_pure(pte->pdcolor, p_pis(pte)->log_op)
+    if (  pdcolor
+          && gx_dc_writes_pure(pdcolor, p_pis(pte)->log_op)
 	  && alpha_is_max(p_pis(pte)) )
         /* Pure color so far */
-        color = gx_dc_pure_color(pte->pdcolor);
+        color = gx_dc_pure_color(pdcolor);
     code = djvu_check_current(cdev, color);
     cdev->curflags |= DLIST_TEXT | DLIST_RECURSIVE;
     /* Mutate returned pte */
     pte->rc.free = djvu_text_free;
     pte->procs = (gs_text_enum_procs_t *)fat;
     return code;
+#if 0
+} /* for brace matching */
+#endif
 }
-
 
 
 /* ======================================

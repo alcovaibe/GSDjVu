@@ -10,5 +10,5 @@ $(DD)djvusep.dev : $(djvu_)
 
 $(@@djvu@@OBJ)gdevdjvu.$(OBJ) : $(@@djvu@@SRC)gdevdjvu.c $(GLGEN)arch.h
 	$(@@djvu@@CC) $(@@djvu@@O_)gdevdjvu.$(OBJ) $(C_) $(@@djvu@@SRC)gdevdjvu.c \
-	    -DGS_VERSION=$(GS_VERSION)
+	    -DGS_VERSION=`printf '%d%02d' $(GS_VERSION_MAJOR) $(GS_VERSION_MINOR)`
 

@@ -35,7 +35,7 @@ echon=`which printf >/dev/null && echo 'printf' || echo 'echo -n'`
 gsfiles=`dirname $0`
 cd $gsfiles
 gsfiles=`pwd`
-if [ ! -d $gsfiles -o ! -r $gsfiles/gdevdjvu.c ] ; then
+if [ ! -d "$gsfiles" -o ! -r $gsfiles/gdevdjvu.c ] ; then
     echo "Please run this script with its full pathname."
     echo "This is used to locate related files."
     exit 10
@@ -71,7 +71,7 @@ builddir=$gsfiles/BUILD
 cat <<EOF
 Please enter the path of the directory containing
 the necessary source files:
-  ghostscript-9.18.tar.gz (or better)
+  ghostscript-9.18.tar.gz (best is 9.53.3)
   [or] ghostpdl-9.22.tar.gz (or better)
   [optional] jpegsrc.v6b.tar.gz 
   [optional] libpng-1.2.6.tar.gz
@@ -259,6 +259,7 @@ if [ $do_configure = yes ] ; then
             --disable-option-checking \
             --without-x \
             --without-ijs \
+            --without-libidn \
             --without-gimp-print \
             --without-pdftoraster \
             --without-omni \
