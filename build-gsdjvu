@@ -24,6 +24,20 @@ do_configure=yes
 do_make=yes
 do_install=yes
 
+if [ "$1" = '--make-only' ] ; then
+    do_unpack=no
+    do_configure=no
+    do_install=no
+elif [ "$1" = '--install-only' ] ; then
+    do_unpack=no
+    do_configure=no
+    do_make=no
+elif [ "$1" = '--prep-only' ] ; then
+    do_make=no
+    do_install=no
+fi 
+
+
 # --------------------------------------------------
 # Portable echo -n
 
@@ -176,7 +190,7 @@ gssrcdir=`basename $gssrcdir .xz`
 gssrcdir=`basename $gssrcdir .zip`
 gssrcdir=`basename $gssrcdir .tar`
 
-if [ -d "$gssrcdir" ] ; then
+if [ $do_unpack = yes -a -d "$gssrcdir" ] ; then
     rm -rf "$gssrcdir"
 fi
 
@@ -224,28 +238,28 @@ else
   exit 10
 fi
 
-echo "Patching Ghostscript.."
+if [ $do_configure = yes ] ; then
+    echo "Patching Ghostscript.."
 
-rm -f 2>/dev/null $dir/gdevdjvu.c
-cp $gsfiles/gdevdjvu.c $dir/gdevdjvu.c
+    rm -f 2>/dev/null $dir/gdevdjvu.c
+    cp $gsfiles/gdevdjvu.c $dir/gdevdjvu.c
+    rm -f 2>/dev/null lib/psdvifix.ps
+    cp $gsfiles/psdvifix.ps lib/psdvifix.ps
+    test -r $dir/$mak.gsdjvu && \
+        mv $dir/$mak.gsdjvu $dir/$mak
+    cp $dir/$mak $dir/$mak.gsdjvu
+    grep -q djvusep $dir/$mak || \
+        sed $msed < $gsfiles/gsdjvu.mak >> $dir/$mak
 
-rm -f 2>/dev/null lib/psdvifix.ps
-cp $gsfiles/psdvifix.ps lib/psdvifix.ps
+    for lib in jpeg libpng zlib ; do
+        for libn in $lib-* ; do
+            if test -r $lib ; then : ; else ln -s $libn $lib ; fi
+        done
+    done
 
-test -r $dir/$mak.gsdjvu && \
-  mv $dir/$mak.gsdjvu $dir/$mak
-cp $dir/$mak $dir/$mak.gsdjvu
-grep -q djvusep $dir/$mak || \
-  sed $msed < $gsfiles/gsdjvu.mak >> $dir/$mak
-
-for lib in jpeg libpng zlib ; do
- for libn in $lib-* ; do
-   if test -r $lib ; then : ; else ln -s $libn $lib ; fi
- done
-done
-
-echo "Done."
-
+    echo "Done."
+fi
+    
 
 # --------------------------------------------------
 # Configuring ghostscript
@@ -281,34 +295,35 @@ fi
 # --------------------------------------------------
 # Patching Makefile
 
-echo "Patching 'Makefile'..."
-cp Makefile Makefile.gsdjvu
+if [ $do_configure = yes ] ; then
+    echo "Patching 'Makefile'..."
+    cp Makefile Makefile.gsdjvu
 
-# Remove drivers that are not needed
-sed < Makefile.gsdjvu > Makefile.tmp1 \
-    -e 's!$(DD)[a-z0-9]*jet[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)cdj[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)bj[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)pj[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)lj[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)pxl[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)uniprint\.dev!!g' \
-    -e 's!$(DD)x[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)pdb[a-z0-9]*\.dev!!g' \
-    -e 's!$(DD)pdb[a-z0-9]*\.dev!!g' \
-    -e 's!^\(GS_LIB_DEFAULT=\).*$!\1/usr/lib/gsdjvu/lib:/usr/lib/gsdjvu/fonts!'
-
-# Add gsdjvu drivers
-if grep -q djvusep Makefile.tmp1
-then
-   mv Makefile.tmp1 Makefile
-else
-   sed < Makefile.tmp1 > Makefile \
-     -e 's!$(DD)bbox.dev!& $(DD)djvumask.dev $(DD)djvusep.dev!g' 
-   rm Makefile.tmp1
+    # Remove drivers that are not needed
+    sed < Makefile.gsdjvu > Makefile.tmp1 \
+        -e 's!$(DD)[a-z0-9]*jet[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)cdj[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)bj[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)pj[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)lj[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)pxl[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)uniprint\.dev!!g' \
+        -e 's!$(DD)x[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)pdb[a-z0-9]*\.dev!!g' \
+        -e 's!$(DD)pdb[a-z0-9]*\.dev!!g' \
+        -e 's!^\(GS_LIB_DEFAULT=\).*$!\1/usr/lib/gsdjvu/lib:/usr/lib/gsdjvu/fonts!'
+    
+    # Add gsdjvu drivers
+    if grep -q djvusep Makefile.tmp1
+    then
+        mv Makefile.tmp1 Makefile
+    else
+        sed < Makefile.tmp1 > Makefile \
+            -e 's!$(DD)bbox.dev!& $(DD)djvumask.dev $(DD)djvusep.dev!g' 
+        rm Makefile.tmp1
+    fi
+    echo "Done."
 fi
-echo "Done."
-
 
 
 # --------------------------------------------------
